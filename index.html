@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="呼吸冥想">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>4-7-8 呼吸冥想</title>
 <style>
   :root { --bg:#0f172a; --fg:#e2e8f0; --muted:#94a3b8; --card:#1e293b; --accent:#38bdf8; --hold:#a78bfa; --out:#34d399; }
@@ -82,29 +89,60 @@ try { const s = JSON.parse(localStorage.getItem('med') || '{}');
 const save = () => { try { localStorage.setItem('med', JSON.stringify(Object.fromEntries(['dur','inh','hld','exh'].map(k => [k, $(k).value])))); } catch {} };
 
 // ---- 合成音频 ----
-// 柔和正弦音，可滑音；吸气=上滑，屏气=平稳，吐气=下滑
-function tone(buf, at, f0, f1, len, vol) {
+// ---- 自然声合成：海浪（吸气涨潮）、水滴（屏气）、鸟鸣（吐气）----
+function chirp(buf, at, f0, f1, len, vol, decay) {
   const start = Math.floor(at * SR), n = Math.floor(len * SR);
   let ph = 0;
   for (let i = 0; i < n && start + i < buf.length; i++) {
-    const t = i / SR, k = t / len;
-    const f = f0 + (f1 - f0) * k;
-    ph += 2 * Math.PI * f / SR;
-    const env = Math.sin(Math.PI * Math.min(1, k)) ** 1.5;   // 缓入缓出，无突变
-    buf[start + i] += (Math.sin(ph) + 0.15 * Math.sin(2 * ph)) * env * vol;
+    const k = i / n, t = i / SR;
+    ph += 2 * Math.PI * (f0 + (f1 - f0) * k) / SR;
+    const env = Math.min(1, t / 0.008) * Math.exp(-t * decay);
+    buf[start + i] += Math.sin(ph) * env * vol;
   }
 }
+const bird = (buf, at, base, vol) => {           // 一串短促鸟鸣
+  [0, .13, .26].forEach((d, i) => {
+    chirp(buf, at + d, base * (1 + .08 * i), base * (1.35 + .08 * i), .09, vol, 18);
+    chirp(buf, at + d + .045, base * 1.9, base * 2.2, .05, vol * .25, 25);
+  });
+};
+const drop = (buf, at, vol) => {                 // 水滴
+  chirp(buf, at, 520, 1500, .16, vol, 22);
+  chirp(buf, at + .42, 640, 1700, .14, vol * .5, 24);
+};
+const ease = x => .5 - .5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
+
 function build(c) {
   const total = LEAD + c.dur * 60;
   const buf = new Float32Array(Math.ceil((total + 6) * SR));
   const cycle = c.inh + c.hld + c.exh;
-  tone(buf, 0.2, 440, 440, 1.5, 0.18);                   // 开始提示
-  for (let t = LEAD; t < total - 0.5; t += cycle) {
-    tone(buf, t, 330, 494, 1.6, 0.22);                    // 吸气：上滑
-    if (c.hld > 0 && t + c.inh < total - 0.5) { tone(buf, t + c.inh, 587, 587, 0.5, 0.14); tone(buf, t + c.inh + 0.7, 587, 587, 0.5, 0.14); } // 屏气：两下轻高音
-    if (t + c.inh + c.hld < total - 0.5) tone(buf, t + c.inh + c.hld, 392, 247, 2.4, 0.24);  // 吐气：下滑
+  const holdEnd = c.hld > 0 ? .5 : .7;
+  // 海浪：低通噪声，音量与亮度随呼吸涨落
+  let y1 = 0, y2 = 0, seed = 12345;
+  for (let i = 0; i < buf.length; i++) {
+    const t = i / SR;
+    let lvl;
+    if (t < LEAD) lvl = .05;
+    else if (t > total) lvl = Math.max(0, .05 * (1 - (t - total) / 3));
+    else {
+      const p = (t - LEAD) % cycle;
+      if (p < c.inh) lvl = .05 + .65 * ease(p / c.inh);
+      else if (p < c.inh + c.hld) lvl = .7 - (.7 - holdEnd) * ((p - c.inh) / c.hld);
+      else lvl = .03 + (holdEnd - .03) * (1 - ease((p - c.inh - c.hld) / c.exh));
+    }
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const x = seed / 2147483648 - 1;
+    const a = .04 + .3 * lvl;
+    y1 += a * (x - y1); y2 += a * (y1 - y2);
+    buf[i] += y2 * Math.sqrt(2 / a) * .55 * lvl ** 1.2;
   }
-  [392, 494, 587, 784].forEach((f, i) => tone(buf, total + i * 0.7, f, f, 2.5, 0.2)); // 结束：缓慢上行
+  // 阶段提示：吸气=浪涨，屏气=水滴，吐气=鸟鸣
+  for (let t = LEAD; t < total - 0.5; t += cycle) {
+    if (c.hld > 0 && t + c.inh < total - 0.5) drop(buf, t + c.inh + .05, .22);
+    if (t + c.inh + c.hld < total - 0.5) bird(buf, t + c.inh + c.hld + .05, 2600, .1);
+  }
+  bird(buf, .3, 3000, .08);                       // 开始
+  [0, 1.1, 2.0].forEach((d, i) => bird(buf, total + .3 + d, 2500 + i * 300, .12)); // 结束：鸟鸣三声
   // 转 WAV
   const out = new DataView(new ArrayBuffer(44 + buf.length * 2));
   const w = (o, s) => [...s].forEach((ch, i) => out.setUint8(o + i, ch.charCodeAt(0)));
@@ -173,6 +211,7 @@ $('go').onclick = async () => {
 $('stop').onclick = () => { au.pause(); au.currentTime = 0; finish(); $('phase').textContent = '准备'; };
 au.addEventListener('ended', () => { if (running) finish(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && running) { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); } });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
