@@ -10,28 +10,28 @@
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--fg);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
-  main { max-width:420px; margin:0 auto; min-height:100%; padding:24px 16px calc(24px + env(safe-area-inset-bottom));
-    display:flex; flex-direction:column; align-items:center; gap:20px; }
-  h1 { font-size:20px; font-weight:600; margin:8px 0 0; }
-  .settings { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .settings label { background:var(--card); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--muted); }
+  main { max-width:420px; margin:0 auto; min-height:100%; padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; align-items:center; gap:10px; }
+  h1 { font-size:17px; font-weight:600; margin:0; }
+  .settings { width:100%; display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .settings label { background:var(--card); border-radius:10px; padding:6px 8px; display:flex; flex-direction:column; gap:2px; font-size:11px; color:var(--muted); }
   .settings label.wide { grid-column:1 / -1; }
-  .settings input { background:transparent; border:0; color:var(--fg); font-size:24px; width:100%; outline:none; padding:0; }
-  .stage { position:relative; width:260px; height:260px; display:flex; align-items:center; justify-content:center; margin:8px 0; }
+  .settings input { background:transparent; border:0; color:var(--fg); font-size:18px; width:100%; outline:none; padding:0; }
+  .stage { position:relative; width:200px; height:200px; display:flex; align-items:center; justify-content:center; margin:0; }
   .ring { position:absolute; inset:0; border-radius:50%; border:2px solid #334155; }
-  .orb { width:260px; height:260px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #7dd3fc, var(--accent));
+  .orb { width:200px; height:200px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #7dd3fc, var(--accent));
     transform:scale(.45); opacity:.9; transition:background .4s; }
   .orb.hold { background:radial-gradient(circle at 35% 30%, #c4b5fd, var(--hold)); }
   .orb.out { background:radial-gradient(circle at 35% 30%, #6ee7b7, var(--out)); }
   .label { position:absolute; text-align:center; pointer-events:none; color:#0b1220; }
-  .label .p { font-size:26px; font-weight:700; }
-  .label .c { font-size:44px; font-weight:700; font-variant-numeric:tabular-nums; }
-  .remain { color:var(--muted); font-size:15px; font-variant-numeric:tabular-nums; min-height:22px; }
+  .label .p { font-size:22px; font-weight:700; }
+  .label .c { font-size:36px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .remain { color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums; min-height:20px; }
   .btns { display:flex; gap:12px; width:100%; }
-  button { flex:1; border:0; border-radius:14px; padding:16px; font-size:17px; font-weight:600; color:#0b1220; background:var(--accent); }
+  button { flex:1; border:0; border-radius:14px; padding:12px; font-size:16px; font-weight:600; color:#0b1220; background:var(--accent); }
   button.sec { background:var(--card); color:var(--fg); }
   button:disabled { opacity:.5; }
-  .hint { font-size:12px; color:var(--muted); text-align:center; line-height:1.6; }
+  .hint { font-size:12px; color:var(--muted); text-align:center; line-height:1.5; margin:0; }
 </style>
 </head>
 <body>
@@ -39,10 +39,10 @@
   <h1>阻抗式呼吸 · 冥想</h1>
 
   <div class="settings" id="settings">
-    <label class="wide">时长（分钟）<input id="dur" type="number" inputmode="numeric" min="1" max="120" value="10"></label>
-    <label>吸气（秒）<input id="inh" type="number" inputmode="numeric" min="1" max="30" value="4"></label>
-    <label>屏气（秒）<input id="hld" type="number" inputmode="numeric" min="0" max="30" value="7"></label>
-    <label>吐气（秒）<input id="exh" type="number" inputmode="numeric" min="1" max="30" value="8"></label>
+    <label>时长/分<input id="dur" type="number" inputmode="numeric" min="1" max="120" value="10"></label>
+    <label>吸气/秒<input id="inh" type="number" inputmode="numeric" min="1" max="30" value="4"></label>
+    <label>屏气/秒<input id="hld" type="number" inputmode="numeric" min="0" max="30" value="7"></label>
+    <label>吐气/秒<input id="exh" type="number" inputmode="numeric" min="1" max="30" value="8"></label>
   </div>
 
   <div class="stage">
@@ -57,8 +57,7 @@
     <button id="stop" class="sec" disabled>结束</button>
   </div>
 
-  <p class="hint">吸气、屏气、吐气、结束均有不同音调提示。<br>
-    开始后可直接锁屏，声音会继续播放（请调高媒体音量，并关闭静音开关）。</p>
+  <p class="hint">可锁屏继续播放，请调高媒体音量（iOS 关闭静音开关）。</p>
 </main>
 
 <audio id="au" preload="auto" playsinline></audio>
@@ -75,26 +74,29 @@ try { const s = JSON.parse(localStorage.getItem('med') || '{}');
 const save = () => { try { localStorage.setItem('med', JSON.stringify(Object.fromEntries(['dur','inh','hld','exh'].map(k => [k, $(k).value])))); } catch {} };
 
 // ---- 合成音频 ----
-function tone(buf, at, freq, len, vol) {
+// 柔和正弦音，可滑音；吸气=上滑，屏气=平稳，吐气=下滑
+function tone(buf, at, f0, f1, len, vol) {
   const start = Math.floor(at * SR), n = Math.floor(len * SR);
+  let ph = 0;
   for (let i = 0; i < n && start + i < buf.length; i++) {
-    const t = i / SR;
-    const env = Math.min(1, t / 0.01) * Math.exp(-t * (3.2 / len) * 1.6);
-    const s = Math.sin(2*Math.PI*freq*t) + 0.35*Math.sin(2*Math.PI*freq*2*t) + 0.12*Math.sin(2*Math.PI*freq*3*t);
-    buf[start + i] += s * env * vol;
+    const t = i / SR, k = t / len;
+    const f = f0 + (f1 - f0) * k;
+    ph += 2 * Math.PI * f / SR;
+    const env = Math.sin(Math.PI * Math.min(1, k)) ** 1.5;   // 缓入缓出，无突变
+    buf[start + i] += (Math.sin(ph) + 0.15 * Math.sin(2 * ph)) * env * vol;
   }
 }
 function build(c) {
   const total = LEAD + c.dur * 60;
-  const buf = new Float32Array(Math.ceil((total + 4) * SR));
+  const buf = new Float32Array(Math.ceil((total + 6) * SR));
   const cycle = c.inh + c.hld + c.exh;
-  tone(buf, 0.2, 440, 1.2, 0.25);                       // 开始提示
+  tone(buf, 0.2, 440, 440, 1.5, 0.18);                   // 开始提示
   for (let t = LEAD; t < total - 0.5; t += cycle) {
-    tone(buf, t, 523.25, 1.6, 0.4);                      // 吸气 C5
-    if (c.hld > 0 && t + c.inh < total - 0.5) { tone(buf, t + c.inh, 659.25, 1.6, 0.4); } // 屏气 E5
-    if (t + c.inh + c.hld < total - 0.5) tone(buf, t + c.inh + c.hld, 349.23, 2.2, 0.45);  // 吐气 F4
+    tone(buf, t, 330, 494, 1.6, 0.22);                    // 吸气：上滑
+    if (c.hld > 0 && t + c.inh < total - 0.5) { tone(buf, t + c.inh, 587, 587, 0.5, 0.14); tone(buf, t + c.inh + 0.7, 587, 587, 0.5, 0.14); } // 屏气：两下轻高音
+    if (t + c.inh + c.hld < total - 0.5) tone(buf, t + c.inh + c.hld, 392, 247, 2.4, 0.24);  // 吐气：下滑
   }
-  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(buf, total + i * 0.45, f, 3, 0.4)); // 结束
+  [392, 494, 587, 784].forEach((f, i) => tone(buf, total + i * 0.7, f, f, 2.5, 0.2)); // 结束：缓慢上行
   // 转 WAV
   const out = new DataView(new ArrayBuffer(44 + buf.length * 2));
   const w = (o, s) => [...s].forEach((ch, i) => out.setUint8(o + i, ch.charCodeAt(0)));
