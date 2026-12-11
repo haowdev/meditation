@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>4-7-8 呼吸冥想</title>
+<style>
+  :root { --bg:#0f172a; --fg:#e2e8f0; --muted:#94a3b8; --card:#1e293b; --accent:#38bdf8; --hold:#a78bfa; --out:#34d399; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+  main { max-width:420px; margin:0 auto; min-height:100%; padding:24px 16px calc(24px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; align-items:center; gap:20px; }
+  h1 { font-size:20px; font-weight:600; margin:8px 0 0; }
+  .settings { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .settings label { background:var(--card); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--muted); }
+  .settings label.wide { grid-column:1 / -1; }
+  .settings input { background:transparent; border:0; color:var(--fg); font-size:24px; width:100%; outline:none; padding:0; }
+  .stage { position:relative; width:260px; height:260px; display:flex; align-items:center; justify-content:center; margin:8px 0; }
+  .ring { position:absolute; inset:0; border-radius:50%; border:2px solid #334155; }
+  .orb { width:260px; height:260px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #7dd3fc, var(--accent));
+    transform:scale(.45); opacity:.9; transition:background .4s; }
+  .orb.hold { background:radial-gradient(circle at 35% 30%, #c4b5fd, var(--hold)); }
+  .orb.out { background:radial-gradient(circle at 35% 30%, #6ee7b7, var(--out)); }
+  .label { position:absolute; text-align:center; pointer-events:none; color:#0b1220; }
+  .label .p { font-size:26px; font-weight:700; }
+  .label .c { font-size:44px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .remain { color:var(--muted); font-size:15px; font-variant-numeric:tabular-nums; min-height:22px; }
+  .btns { display:flex; gap:12px; width:100%; }
+  button { flex:1; border:0; border-radius:14px; padding:16px; font-size:17px; font-weight:600; color:#0b1220; background:var(--accent); }
+  button.sec { background:var(--card); color:var(--fg); }
+  button:disabled { opacity:.5; }
+  .hint { font-size:12px; color:var(--muted); text-align:center; line-height:1.6; }
+</style>
+</head>
+<body>
+<main>
+  <h1>阻抗式呼吸 · 冥想</h1>
+
+  <div class="settings" id="settings">
+    <label class="wide">时长（分钟）<input id="dur" type="number" inputmode="numeric" min="1" max="120" value="10"></label>
+    <label>吸气（秒）<input id="inh" type="number" inputmode="numeric" min="1" max="30" value="4"></label>
+    <label>屏气（秒）<input id="hld" type="number" inputmode="numeric" min="0" max="30" value="7"></label>
+    <label>吐气（秒）<input id="exh" type="number" inputmode="numeric" min="1" max="30" value="8"></label>
+  </div>
+
+  <div class="stage">
+    <div class="ring"></div>
+    <div class="orb" id="orb"></div>
+    <div class="label"><div class="p" id="phase">准备</div><div class="c" id="count"></div></div>
+  </div>
+  <div class="remain" id="remain"></div>
+
+  <div class="btns">
+    <button id="go">开始</button>
+    <button id="stop" class="sec" disabled>结束</button>
+  </div>
+
+  <p class="hint">吸气、屏气、吐气、结束均有不同音调提示。<br>
+    开始后可直接锁屏，声音会继续播放（请调高媒体音量，并关闭静音开关）。</p>
+</main>
+
+<audio id="au" preload="auto" playsinline></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+const au = $('au'), orb = $('orb');
+const SR = 11025, LEAD = 2; // 采样率；开头预备秒数
+let url = null, cfg = null, raf = 0, running = false;
+
+// ---- 保存设置 ----
+try { const s = JSON.parse(localStorage.getItem('med') || '{}');
+  for (const k of ['dur','inh','hld','exh']) if (s[k]) $(k).value = s[k]; } catch {}
+const save = () => { try { localStorage.setItem('med', JSON.stringify(Object.fromEntries(['dur','inh','hld','exh'].map(k => [k, $(k).value])))); } catch {} };
+
+// ---- 合成音频 ----
+function tone(buf, at, freq, len, vol) {
+  const start = Math.floor(at * SR), n = Math.floor(len * SR);
+  for (let i = 0; i < n && start + i < buf.length; i++) {
+    const t = i / SR;
+    const env = Math.min(1, t / 0.01) * Math.exp(-t * (3.2 / len) * 1.6);
+    const s = Math.sin(2*Math.PI*freq*t) + 0.35*Math.sin(2*Math.PI*freq*2*t) + 0.12*Math.sin(2*Math.PI*freq*3*t);
+    buf[start + i] += s * env * vol;
+  }
+}
+function build(c) {
+  const total = LEAD + c.dur * 60;
+  const buf = new Float32Array(Math.ceil((total + 4) * SR));
+  const cycle = c.inh + c.hld + c.exh;
+  tone(buf, 0.2, 440, 1.2, 0.25);                       // 开始提示
+  for (let t = LEAD; t < total - 0.5; t += cycle) {
+    tone(buf, t, 523.25, 1.6, 0.4);                      // 吸气 C5
+    if (c.hld > 0 && t + c.inh < total - 0.5) { tone(buf, t + c.inh, 659.25, 1.6, 0.4); } // 屏气 E5
+    if (t + c.inh + c.hld < total - 0.5) tone(buf, t + c.inh + c.hld, 349.23, 2.2, 0.45);  // 吐气 F4
+  }
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(buf, total + i * 0.45, f, 3, 0.4)); // 结束
+  // 转 WAV
+  const out = new DataView(new ArrayBuffer(44 + buf.length * 2));
+  const w = (o, s) => [...s].forEach((ch, i) => out.setUint8(o + i, ch.charCodeAt(0)));
+  w(0,'RIFF'); out.setUint32(4, 36 + buf.length*2, true); w(8,'WAVEfmt ');
+  out.setUint32(16,16,true); out.setUint16(20,1,true); out.setUint16(22,1,true);
+  out.setUint32(24,SR,true); out.setUint32(28,SR*2,true); out.setUint16(32,2,true); out.setUint16(34,16,true);
+  w(36,'data'); out.setUint32(40, buf.length*2, true);
+  for (let i = 0; i < buf.length; i++) out.setInt16(44 + i*2, Math.max(-1, Math.min(1, buf[i])) * 32767, true);
+  return { blob: new Blob([out], { type: 'audio/wav' }), total };
+}
+
+// ---- 界面 ----
+const fmt = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+function frame() {
+  if (!running) return;
+  const t = au.currentTime - LEAD, c = cfg;
+  const left = c.total - au.currentTime;
+  if (t < 0) { $('phase').textContent = '准备'; $('count').textContent = ''; orb.className = 'orb'; orb.style.transform = 'scale(.45)'; }
+  else if (left <= 0) { finish(); return; }
+  else {
+    const cycle = c.inh + c.hld + c.exh, p = t % cycle;
+    let name, cls, rem, scale;
+    if (p < c.inh)               { name='吸气'; cls='';     rem=c.inh-p;               scale=.45+.55*(p/c.inh); }
+    else if (p < c.inh + c.hld)  { name='屏气'; cls='hold'; rem=c.inh+c.hld-p;         scale=1; }
+    else                         { name='吐气'; cls='out';  rem=cycle-p;               scale=1-.55*((p-c.inh-c.hld)/c.exh); }
+    $('phase').textContent = name; $('count').textContent = Math.ceil(rem);
+    orb.className = 'orb ' + cls; orb.style.transform = `scale(${scale})`;
+  }
+  $('remain').textContent = '剩余 ' + fmt(left);
+  raf = requestAnimationFrame(frame);
+}
+function finish() {
+  running = false; cancelAnimationFrame(raf);
+  $('phase').textContent = '完成'; $('count').textContent = ''; $('remain').textContent = '';
+  orb.className = 'orb'; orb.style.transform = 'scale(.45)';
+  setIdle();
+}
+function setIdle() {
+  $('go').textContent = '开始'; $('stop').disabled = true;
+  document.querySelectorAll('#settings input').forEach(i => i.disabled = false);
+}
+
+// ---- 控制 ----
+const num = (id, min, max, def) => { let v = parseInt($(id).value, 10); if (isNaN(v)) v = def; v = Math.min(max, Math.max(min, v)); $(id).value = v; return v; };
+$('go').onclick = async () => {
+  if (running) { // 暂停 / 继续
+    if (au.paused) { await au.play(); $('go').textContent = '暂停'; } else { au.pause(); $('go').textContent = '继续'; }
+    return;
+  }
+  const c = { dur: num('dur',1,120,10), inh: num('inh',1,30,4), hld: num('hld',0,30,7), exh: num('exh',1,30,8) };
+  save();
+  const { blob, total } = build(c);
+  cfg = { ...c, total };
+  if (url) URL.revokeObjectURL(url);
+  url = URL.createObjectURL(blob);
+  au.src = url;
+  try { await au.play(); } catch (e) { alert('无法播放音频：' + e.message); return; }
+  running = true;
+  $('go').textContent = '暂停'; $('stop').disabled = false;
+  document.querySelectorAll('#settings input').forEach(i => i.disabled = true);
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: '4-7-8 呼吸冥想', artist: `${c.dur} 分钟` });
+    navigator.mediaSession.setActionHandler('play', () => { au.play(); $('go').textContent = '暂停'; });
+    navigator.mediaSession.setActionHandler('pause', () => { au.pause(); $('go').textContent = '继续'; });
+    navigator.mediaSession.setActionHandler('stop', () => $('stop').click());
+  }
+  raf = requestAnimationFrame(frame);
+};
+$('stop').onclick = () => { au.pause(); au.currentTime = 0; finish(); $('phase').textContent = '准备'; };
+au.addEventListener('ended', () => { if (running) finish(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && running) { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); } });
+</script>
+</body>
+</html>
