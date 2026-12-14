@@ -3,38 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#14120f">
+<meta name="theme-color" content="#3a342b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="禅音">
+<meta name="apple-mobile-web-app-title" content="禅音静息">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>禅音 · 4-7-8 呼吸</title>
+<title>禅音静息</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#14120f; --fg:#e6dfd0; --muted:#9a9282; --card:rgba(230,223,208,.07); --accent:#c9b37e; --hold:#b88a5a; --out:#8fa58a; }
+  :root { --bg:#3a342b; --fg:#f0eadb; --muted:#b5ad9c; --card:rgba(230,223,208,.07); --accent:#c9b37e; --hold:#b88a5a; --out:#8fa58a; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--fg);
     font-family:"Ma Shan Zheng","Xingkai SC","STXingkai","华文行楷","Kaiti SC","STKaiti","KaiTi","楷体",serif; }
   body::before { content:""; position:fixed; inset:0; pointer-events:none;
     background:
-      radial-gradient(ellipse at 50% 38%, rgba(201,179,126,.10), transparent 60%),
-      radial-gradient(ellipse at 50% 120%, rgba(0,0,0,.6), transparent 60%),
+      radial-gradient(ellipse at 50% 38%, rgba(220,196,140,.22), transparent 65%),
+      radial-gradient(ellipse at 50% 120%, rgba(0,0,0,.25), transparent 60%),
       repeating-radial-gradient(circle at 50% 38%, transparent 0 22px, rgba(230,223,208,.028) 22px 23px); }
-  main { position:relative; max-width:420px; margin:0 auto; min-height:100%; padding:14px 16px calc(14px + env(safe-area-inset-bottom));
-    display:flex; flex-direction:column; align-items:center; gap:12px; }
+  main { position:relative; max-width:420px; margin:0 auto; min-height:100%; padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; }
   h1 { font-size:18px; font-weight:500; margin:0; letter-spacing:.4em; padding-left:.4em; }
   .settings { width:100%; display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
   .settings { transition:opacity .6s; }
-  body.running .settings { opacity:0; visibility:hidden; }
-  .settings label { background:var(--card); border:1px solid rgba(230,223,208,.10); border-radius:8px; padding:6px 8px; display:flex; flex-direction:column; gap:2px; font-size:11px; color:var(--muted); }
-  .settings input { background:transparent; border:0; color:var(--fg); font-size:18px; width:100%; outline:none; padding:0; font-family:inherit; }
+  body.running .settings, body.running h1, body.running .remain { display:none; }
+  .settings label { background:var(--card); border:1px solid rgba(230,223,208,.10); border-radius:8px; padding:4px 6px; display:flex; flex-direction:column; gap:0; font-size:11px; color:var(--muted); }
+  .settings input { background:transparent; border:0; color:var(--fg); font-size:16px; width:100%; outline:none; min-width:0; padding:0; font-family:inherit; }
   .stage { position:relative; width:230px; height:230px; display:flex; align-items:center; justify-content:center; margin:0; }
-  #enso { position:absolute; inset:0; width:100%; height:100%; opacity:.55; }
+  #enso { position:absolute; inset:0; width:100%; height:100%; opacity:.9; }
   #flower { position:relative; width:200px; height:200px; overflow:visible; }
   #flower .petals { fill:var(--accent); fill-opacity:.22; stroke:var(--accent); stroke-opacity:.7; stroke-width:.8; transition:fill .8s, stroke .8s; }
   #flower.hold .petals { fill:var(--hold); stroke:var(--hold); }
@@ -48,11 +48,12 @@
   button { flex:1; border:1px solid var(--accent); border-radius:999px; padding:12px; font-size:17px; letter-spacing:.5em; text-indent:.5em; font-family:inherit; color:#1a160f; background:var(--accent); }
   button.stop { background:transparent; color:var(--accent); }
   button:disabled { opacity:.5; }
+  @media (max-height:700px) { main { gap:10px; } h1 { font-size:16px; } .stage { width:200px; height:200px; } #flower { width:174px; height:174px; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>禅 音</h1>
+  <h1>禅 音 静 息</h1>
 
   <div class="settings" id="settings">
     <label>时长/分<input id="dur" type="number" inputmode="numeric" min="1" max="120" value="10"></label>
@@ -63,7 +64,7 @@
 
   <div class="stage">
     <svg id="enso" viewBox="-100 -100 200 200" aria-hidden="true">
-      <path d="M 18 -88 A 90 90 0 1 0 62 -66" fill="none" stroke="#e6dfd0" stroke-width="5" stroke-linecap="round" stroke-opacity=".5"/>
+      <circle r="90" fill="none" stroke="#f0eadb" stroke-width="3" stroke-opacity=".55"/>
     </svg>
     <svg id="flower" viewBox="-100 -100 200 200" aria-hidden="true">
       <g id="bloom" transform="scale(.4)">
@@ -209,7 +210,7 @@ $('go').onclick = async () => {
   $('go').textContent = '结束'; $('go').classList.add('stop'); document.body.classList.add('running');
   document.querySelectorAll('#settings input').forEach(i => i.disabled = true);
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: '禅音', artist: `${c.dur} 分钟` });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: '禅音静息', artist: `${c.dur} 分钟` });
     navigator.mediaSession.setActionHandler('play', () => { if (running) au.play(); });
     navigator.mediaSession.setActionHandler('pause', () => { if (running) au.play(); });
     navigator.mediaSession.setActionHandler('stop', stopNow);
