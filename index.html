@@ -44,11 +44,12 @@
   .label .p { font-size:22px; font-weight:600; letter-spacing:.2em; padding-left:.2em; }
   .label .c { font-size:34px; font-weight:500; font-variant-numeric:tabular-nums; }
   .remain { color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums; min-height:20px; letter-spacing:.1em; }
-  .btns { display:flex; width:100%; }
-  button { flex:1; border:1px solid var(--accent); border-radius:999px; padding:12px; font-size:17px; letter-spacing:.5em; text-indent:.5em; font-family:inherit; color:#1a160f; background:var(--accent); }
-  button.stop { background:transparent; color:var(--accent); }
+  .btns { display:flex; width:100%; justify-content:center; margin-top:4px; }
+  button { flex:none; width:132px; height:132px; border-radius:50%; border:1px solid rgba(201,179,126,.8); padding:0; font-size:22px; letter-spacing:.3em; text-indent:.3em; font-family:inherit; color:#2a251c; background:radial-gradient(circle at 35% 30%, #e6d3a0, var(--accent) 70%); box-shadow:0 0 0 6px rgba(201,179,126,.12), 0 6px 24px rgba(0,0,0,.35); transition:transform .15s, background .4s, box-shadow .4s; }
+  button:active { transform:scale(.95); }
+  button.stop { background:transparent; color:var(--accent); box-shadow:0 0 0 6px rgba(201,179,126,.08); width:96px; height:96px; font-size:18px; }
   button:disabled { opacity:.5; }
-  @media (max-height:700px) { main { gap:10px; } h1 { font-size:16px; } .stage { width:200px; height:200px; } #flower { width:174px; height:174px; } }
+  @media (max-height:700px) { main { gap:10px; } h1 { font-size:16px; } .stage { width:190px; height:190px; } #flower { width:166px; height:166px; } button { width:104px; height:104px; font-size:20px; } button.stop { width:84px; height:84px; font-size:17px; } }
 </style>
 </head>
 <body>
